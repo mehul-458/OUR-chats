@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nexus — Secure Realtime Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js" defer></script>
+  <script src="https://unpkg.com/html5-qrcode" defer></script>
+</head>
+<body>
+
+  <!-- ── AUTH SCREEN ────────────────────────────────────────────────────── -->
+  <section class="auth-screen" id="auth-screen">
+    <button class="theme-fab" id="auth-theme-toggle" type="button" title="Switch light / dark theme" aria-label="Switch theme">
+      <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </div>
+        <div>
+          <h1>NEXUS</h1>
+          <p>Encrypted sessions, rate-limited auth, and realtime messaging.</p>
+        </div>
+      </div>
+
+      <div class="invite-banner hidden" id="invite-banner"></div>
+
+      <div class="security-pill">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>PBKDF2-SHA512 · Brute-Force Shield · XSS Protected</span>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button class="auth-tab active" type="button" data-auth-tab="login">Log in</button>
+        <button class="auth-tab" type="button" data-auth-tab="register">Sign up</button>
+        <button class="auth-tab" type="button" data-auth-tab="forgot">Reset</button>
+      </div>
+
+      <!-- Dynamic Google Sign-In (only shown if server has a valid GOOGLE_CLIENT_ID) -->
+      <div class="google-section hidden" id="google-auth-section">
+        <div class="google-btn-wrapper" id="google-btn-container"></div>
+        <div class="auth-divider"><span>or continue with email</span></div>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form class="auth-form" id="login-form" novalidate>
+        <div class="input-group">
+          <input type="text" id="login-email" placeholder="Email or username" autocomplete="username" required />
+        </div>
+        <div class="input-group password-group">
+          <input type="password" id="login-password" placeholder="Password" autocomplete="current-password" required />
+          <button type="button" class="pwd-toggle" data-toggle-pwd="login-password" aria-label="Toggle password visibility">
+            <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <button class="solid-btn full auth-submit-btn" id="login-submit-btn" type="submit">
+          <span class="btn-label">Log in securely</span>
+          <span class="btn-spinner hidden"></span>
+        </button>
+      </form>
+
+      <!-- REGISTER FORM -->
+      <form class="auth-form hidden" id="register-form" novalidate>
+        <div class="input-group">
+          <input type="text" id="register-name" placeholder="Full name" autocomplete="name" maxlength="60" required />
+        </div>
+        <div class="input-group">
+          <input type="text" id="register-username" placeholder="Username (letters, numbers, _)" autocomplete="username" maxlength="24" required />
+        </div>
+        <div class="input-group">
+          <input type="email" id="register-email" placeholder="Email address" autocomplete="email" maxlength="120" required />
+        </div>
+        <div class="input-group">
+          <input type="tel" id="register-phone" placeholder="Phone (10 digits, optional for OTP)" autocomplete="tel" maxlength="15" />
+        </div>
+        <div class="input-group password-group">
+          <input type="password" id="register-password" placeholder="Password (min 8 chars, letter + number)" autocomplete="new-password" minlength="8" required />
+          <button type="button" class="pwd-toggle" data-toggle-pwd="register-password" aria-label="Toggle password visibility">
+            <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div class="strength-meter" id="register-strength">
+          <div class="strength-bar"><span></span></div>
+          <small id="register-strength-label">Use 8+ chars with letters &amp; numbers</small>
+        </div>
+        <button class="solid-btn full auth-submit-btn" id="register-submit-btn" type="submit">
+          <span class="btn-label">Create account</span>
+          <span class="btn-spinner hidden"></span>
+        </button>
+      </form>
+
+      <!-- FORGOT PASSWORD FORM -->
+      <div class="auth-form hidden" id="forgot-password-form">
+        <div id="forgot-step-1" class="forgot-step">
+          <p class="form-label">Enter your registered email or 10-digit phone</p>
+          <input type="text" id="forgot-identifier" placeholder="Email or 10-digit phone" autocomplete="username" required />
+          <button class="solid-btn full" type="button" id="forgot-request-btn">Request 6-digit OTP</button>
+        </div>
+
+        <div id="forgot-step-2" class="forgot-step hidden">
+          <p class="form-label">Enter the 6-digit verification code</p>
+          <div class="auth-info hidden" id="forgot-dev-otp"></div>
+          <input type="text" id="forgot-otp" placeholder="6-digit OTP" maxlength="6" inputmode="numeric" autocomplete="one-time-code" required />
+          <button class="solid-btn full" type="button" id="forgot-verify-btn">Verify OTP</button>
+          <button class="soft-btn full" type="button" id="forgot-back-btn">Back</button>
+        </div>
+
+        <div id="forgot-step-3" class="forgot-step hidden">
+          <p class="form-label">Create a strong new password</p>
+          <div class="input-group password-group">
+            <input type="password" id="forgot-new-password" placeholder="New password (min 8 chars)" autocomplete="new-password" required />
+            <button type="button" class="pwd-toggle" data-toggle-pwd="forgot-new-password" aria-label="Toggle password visibility">
+              <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <input type="password" id="forgot-confirm-password" placeholder="Confirm new password" autocomplete="new-password" required />
+          <button class="solid-btn full" type="button" id="forgot-reset-btn">Reset Password</button>
+        </div>
+      </div>
+
+      <p class="auth-hint hidden" id="auth-starter-hint">
+        Demo accounts: <code>rona@example.com</code>, <code>fabio@example.com</code>, or <code>maya@example.com</code> · Password: <code>password</code>
+      </p>
+      <div class="auth-error hidden" id="auth-error" role="alert"></div>
+      <div class="auth-success hidden" id="auth-success" role="status"></div>
+    </div>
+  </section>
+
+  <!-- ── MAIN APPLICATION SHELL ─────────────────────────────────────────── -->
+  <div class="app hidden">
+
+    <!-- LEFT SIDEBAR NAV -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="sidebar-brand">
+          <div class="brand-logo-text">NEXUS</div>
+          <button class="collapse-btn" id="collapse-sidebar" title="Toggle sidebar" aria-label="Toggle sidebar">
+            <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <ul class="nav-list">
+        <li class="nav-item active" data-view="chats">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Chats</span>
+          <span class="nav-badge hidden" id="total-unread">0</span>
+        </li>
+        <li class="nav-item" data-view="explore">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <span>Explore</span>
+        </li>
+        <li class="nav-item" data-view="feed">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10"/><path d="M7 12h10"/><path d="M7 16h6"/></svg>
+          <span>Feed</span>
+        </li>
+        <li class="nav-item" data-view="calls">
+          <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.65 3.47 2 2 0 0 1 3.62 1.27h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.87a16 16 0 0 0 6.22 6.22l.96-.96a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          <span>Calls</span>
+        </li>
+        <li class="nav-item" data-view="contacts">
+          <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Contacts</span>
+        </li>
+        <li class="nav-item" data-view="privacy">
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Privacy</span>
+        </li>
+        <li class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </li>
+      </ul>
+
+      <div class="sidebar-bottom">
+        <div class="user-profile" id="sidebar-profile-btn">
+          <div class="avatar avatar-sm" id="my-avatar">NX</div>
+          <div class="user-info">
+            <span class="greeting">Signed in</span>
+            <span class="username" id="my-name">User</span>
+          </div>
+        </div>
+        <button class="logout-btn" id="sidebar-logout-btn" type="button">
+          <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Log out</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- MAIN PANEL -->
+    <main class="main-panel">
+
+      <!-- TOP BAR -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="page-title" id="page-title">Chats</h1>
+          <div class="global-search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input type="text" id="global-search-input" placeholder="Search chats or people..." autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button class="btn-add-friend" id="add-friend-btn" type="button" title="Add friend by username, link, or QR">
+            <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+            <span>Add Friend</span>
+          </button>
+          <button class="btn-new-chat" id="new-chat-btn" type="button">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>New Chat</span>
+          </button>
+          <button class="icon-btn" id="theme-toggle-btn" type="button" title="Toggle light / dark mode" aria-label="Toggle theme">
+            <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button class="icon-btn" id="qr-btn" type="button" title="QR Code">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          </button>
+          <button class="icon-btn notif-btn" id="notif-btn" type="button" title="Notifications">
+            <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="notif-dot hidden"></span>
+          </button>
+          <div class="user-chip" id="user-chip">
+            <div class="avatar avatar-sm" id="chip-avatar">NX</div>
+            <span id="chip-name">User</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- CONTENT AREA (3-Column Workspace) -->
+      <div class="content-area">
+
+        <!-- INBOX PANEL -->
+        <section class="inbox-panel">
+          <div class="inbox-header">
+            <div class="inbox-title">
+              <h2>Inbox</h2>
+              <span class="new-badge" id="new-count">0 New</span>
+            </div>
+            <button class="grid-btn" id="compact-toggle-btn" type="button" title="Toggle compact view">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+            </button>
+          </div>
+
+          <div class="tabs inbox-tabs">
+            <button class="tab active" type="button" data-tab="primary">Primary</button>
+            <button class="tab" type="button" data-tab="groups">Groups</button>
+            <button class="tab" type="button" data-tab="archive">Archive</button>
+          </div>
+
+          <div class="pending-requests-banner hidden" id="pending-requests-banner"></div>
+
+          <div class="conversation-list" id="conversation-list">
+            <div class="loading-conversations"><div class="spinner"></div></div>
+          </div>
+        </section>
+
+        <!-- CHAT WINDOW -->
+        <section class="chat-window" id="chat-window">
+          <div class="chat-empty" id="chat-empty">
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <h3>Select a conversation</h3>
+            <p>Choose an existing chat from your inbox or start a new conversation.</p>
+          </div>
+
+          <div class="chat-active hidden" id="chat-active">
+            <!-- Chat Header -->
+            <div class="chat-header">
+              <div class="chat-user-info">
+                <button class="icon-btn mobile-back-btn" id="mobile-back-btn" type="button" title="Back to inbox">
+                  <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <div class="avatar avatar-md" id="chat-avatar">FG</div>
+                <div>
+                  <h3 id="chat-name">Conversation</h3>
+                  <span class="status-text" id="chat-status">Online</span>
+                </div>
+              </div>
+              <div class="chat-actions">
+                <button class="icon-btn hidden" type="button" title="Add People" id="group-manage-btn">
+                  <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                </button>
+                <button class="icon-btn" type="button" title="Video Call" id="video-call-btn">
+                  <svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                </button>
+                <button class="icon-btn" type="button" title="Voice Call" id="voice-call-btn">
+                  <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.65 3.47 2 2 0 0 1 3.62 1.27h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.87a16 16 0 0 0 6.22 6.22l.96-.96a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                </button>
+                <button class="icon-btn" type="button" title="Archive / Unarchive chat" id="archive-chat-btn">
+                  <svg viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+                </button>
+                <button class="icon-btn" type="button" title="Toggle details panel" id="toggle-info-btn">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                </button>
+                <button class="icon-btn close-chat-btn" type="button" id="close-chat" title="Close chat">
+                  <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Messages -->
+            <div class="messages-area" id="messages-area"></div>
+
+            <!-- Typing indicator -->
+            <div class="typing-indicator hidden" id="typing-indicator">
+              <div class="avatar avatar-xs" id="typing-avatar">FG</div>
+              <div class="typing-dots"><span></span><span></span><span></span></div>
+            </div>
+
+            <!-- Reply Preview -->
+            <div class="reply-context hidden" id="reply-context">
+              <div class="reply-content">
+                <span class="reply-name" id="reply-name">Name</span>
+                <span class="reply-text" id="reply-text">Message...</span>
+              </div>
+              <button class="icon-btn" type="button" id="close-reply-btn">
+                <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+
+            <!-- Attachment Preview -->
+            <div class="attachment-preview hidden" id="attachment-preview">
+              <div class="attachment-preview-info">
+                <span class="attachment-chip-badge" id="attachment-chip-kind">FILE</span>
+                <span class="attachment-chip-name" id="attachment-chip-name">image.png</span>
+              </div>
+              <button class="icon-btn" type="button" id="clear-attachment-btn" title="Remove attachment">
+                <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+
+            <!-- Input Area -->
+            <div class="input-area">
+              <input type="file" id="photo-file-input" class="hidden" accept="image/png,image/jpeg,image/webp,image/gif" />
+              <input type="file" id="doc-file-input" class="hidden" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,video/mp4,video/webm" />
+              <div class="input-pill">
+                <button class="icon-btn ghost" type="button" title="Send photo" id="photo-btn">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                </button>
+                <input type="text" class="message-input" id="message-input" placeholder="Type something..." maxlength="2000" autocomplete="off" />
+                <button class="icon-btn ghost" type="button" title="Emoji" id="emoji-btn">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                </button>
+                <button class="icon-btn ghost" type="button" title="Attach file" id="attach-btn">
+                  <svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                </button>
+                <button class="send-btn" type="button" id="send-btn" title="Send message">
+                  <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT PROFILE & SHARED FILES PANEL (Inspired by UI Reference) -->
+        <aside class="info-panel hidden" id="info-panel">
+          <div class="info-profile-card">
+            <div class="avatar-ring">
+              <div class="avatar avatar-xl" id="info-avatar">FG</div>
+            </div>
+            <h3 id="info-name">Select a Chat</h3>
+            <p class="info-subtitle" id="info-handle">@username</p>
+            <p class="info-bio" id="info-bio"></p>
+          </div>
+
+          <div class="info-section-title">Shared Files</div>
+          <div class="shared-categories">
+            <button class="shared-cat-card active" type="button" data-file-filter="all">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span>Photos</span>
+              <small id="count-photos">0</small>
+            </button>
+            <button class="shared-cat-card" type="button" data-file-filter="video">
+              <svg viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+              <span>Videos</span>
+              <small id="count-videos">0</small>
+            </button>
+            <button class="shared-cat-card" type="button" data-file-filter="doc">
+              <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span>Docs</span>
+              <small id="count-docs">0</small>
+            </button>
+          </div>
+
+          <div class="info-section-title">Recent Files</div>
+          <div class="recent-files-grid" id="recent-files-grid">
+            <div class="empty-files">No shared files yet</div>
+          </div>
+        </aside>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- EMOJI PICKER -->
+  <div class="emoji-picker hidden" id="emoji-picker">
+    <div class="emoji-grid" id="emoji-grid"></div>
+  </div>
+
+  <!-- NOTIFICATION TOAST -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- ACTION MODAL -->
+  <div class="modal-overlay hidden" id="action-modal">
+    <div class="modal action-modal-card">
+      <div class="modal-header">
+        <h3 id="action-modal-title">Nexus</h3>
+        <button class="icon-btn" type="button" id="close-action-modal">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="action-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ADD FRIEND MODAL -->
+  <div class="modal-overlay hidden" id="add-friend-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Add Friends Easily</h3>
+        <button class="icon-btn" type="button" id="close-add-friend-modal">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="quick-add-box">
+        <label class="form-label" for="quick-add-input">Add by @username, email, or phone</label>
+        <form class="quick-add-row" id="quick-add-form">
+          <input type="text" class="modal-search" id="quick-add-input" placeholder="e.g. @fabio or friend@email.com" autocomplete="off" required />
+          <button class="solid-btn" type="submit" id="quick-add-submit">Add</button>
+        </form>
+        <div class="quick-add-feedback hidden" id="quick-add-feedback"></div>
+      </div>
+
+      <div class="invite-link-card">
+        <div class="invite-link-head">
+          <strong>Your Instant Invite Link</strong>
+          <small>Friends who open this link connect &amp; chat automatically</small>
+        </div>
+        <div class="invite-link-row">
+          <input type="text" id="my-invite-link" readonly />
+          <button class="solid-btn" type="button" id="copy-invite-btn">Copy</button>
+        </div>
+        <div class="invite-share-actions">
+          <button class="soft-btn" type="button" id="native-share-invite-btn">Share Link</button>
+          <button class="soft-btn" type="button" id="open-qr-from-add-btn">Show QR Code</button>
+        </div>
+      </div>
+
+      <div id="add-friend-pending-section" class="hidden">
+        <div class="modal-subhead">Incoming Friend Requests</div>
+        <div class="user-list" id="add-friend-pending-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW CHAT MODAL -->
+  <div class="modal-overlay hidden" id="new-chat-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>New Conversation</h3>
+        <button class="icon-btn" type="button" id="close-modal">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <input type="text" class="modal-search" id="modal-search" placeholder="Search people..." />
+      <button class="soft-btn full" type="button" id="create-group-btn">Create Group Chat</button>
+      <div class="user-list" id="modal-user-list"></div>
+    </div>
+  </div>
+
+  <!-- QR MODAL -->
+  <div class="modal-overlay hidden" id="qr-modal">
+    <div class="modal action-modal-card">
+      <div class="modal-header">
+        <h3>QR Code</h3>
+        <button class="icon-btn" type="button" id="close-qr-modal">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="tabs qr-tabs">
+        <button class="tab active" type="button" data-qr-tab="my-code">My Code</button>
+        <button class="tab" type="button" data-qr-tab="scan-code">Scan Code</button>
+      </div>
+      <div id="qr-my-code-view" class="qr-view active">
+        <p class="qr-hint">Show this code to a friend to connect.</p>
+        <div class="qr-container"><canvas id="my-qr-canvas"></canvas></div>
+      </div>
+      <div id="qr-scan-code-view" class="qr-view hidden">
+        <p class="qr-hint">Scan a friend's code to send a request.</p>
+        <div id="qr-reader" class="qr-reader"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REACTION BAR -->
+  <div id="reaction-bar" class="reaction-bar hidden">
+    <button type="button" data-emoji="👍">👍</button>
+    <button type="button" data-emoji="❤️">❤️</button>
+    <button type="button" data-emoji="😂">😂</button>
+    <button type="button" data-emoji="😮">😮</button>
+    <button type="button" data-emoji="😢">😢</button>
+    <button type="button" data-emoji="🙏">🙏</button>
+  </div>
+
+  <!-- CALL MODAL -->
+  <div class="modal-overlay hidden" id="call-modal">
+    <div class="call-screen-active">
+      <video id="remote-video" autoplay playsinline></video>
+      <video id="local-video" autoplay muted playsinline></video>
+      <div class="call-info">
+        <div class="avatar avatar-lg" id="call-peer-avatar">NX</div>
+        <h3 id="call-peer-name">Calling...</h3>
+        <p id="call-status-text">Ringing...</p>
+      </div>
+      <div class="call-controls">
+        <button class="icon-btn" type="button" id="mute-audio-btn" title="Mute / unmute mic">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <button class="icon-btn" type="button" id="mute-video-btn" title="Toggle camera">
+          <svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+        </button>
+        <button class="icon-btn danger" type="button" id="end-call-btn" title="End call">
+          <svg viewBox="0 0 24 24"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INCOMING CALL POPUP -->
+  <div class="incoming-call-popup hidden" id="incoming-call-popup">
+    <div class="incoming-info">
+      <h4 id="incoming-caller-name">Someone</h4>
+      <p id="incoming-call-kind">Incoming call...</p>
+    </div>
+    <div class="incoming-actions">
+      <button class="icon-btn danger" type="button" id="reject-call-btn" title="Decline">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <button class="icon-btn success" type="button" id="accept-call-btn" title="Accept">
+        <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.65 3.47 2 2 0 0 1 3.62 1.27h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.87a16 16 0 0 0 6.22 6.22l.96-.96a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
